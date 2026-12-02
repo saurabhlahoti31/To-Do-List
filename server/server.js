@@ -162,7 +162,7 @@ mongoose.connect(mongoURI)
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
-    
+
     // Check if user exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -171,7 +171,7 @@ app.post('/api/register', async (req, res) => {
 
     const newUser = new User({ name, email, password });
     await newUser.save();
-    
+
     res.status(201).json({ message: 'User registered successfully', userId: newUser._id });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -182,12 +182,12 @@ app.post('/api/register', async (req, res) => {
 app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    
+
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ error: 'Invalid email or password.' });
     }
-    
+
     // Note: For simplicity, comparing plain text passwords
     if (user.password !== password) {
       return res.status(400).json({ error: 'Invalid email or password.' });
@@ -515,9 +515,12 @@ app.get('/api/tasks', async (req, res) => {
 // 2. Create a new task
 app.post('/api/tasks', async (req, res) => {
   try {
-    const { title, category, completed, userId, priorityId, priority, description, dueDate } = req.body;
+    const { title, category, completed, userId, priorityId, priority, description, dueDate } = req.body || {};
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ error: 'Invalid User ID format' });
     }
     if (!title || !title.trim()) {
       return res.status(400).json({ error: 'Task title is required' });
@@ -533,12 +536,16 @@ app.post('/api/tasks', async (req, res) => {
       return res.status(400).json({ error: 'Invalid Priority ID or Priority Name. Priority does not exist.' });
     }
 
-    const parsedDueDate = parseDueDateInput(dueDate);
-    if (parsedDueDate.error) {
-      return res.status(400).json({ error: parsedDueDate.error });
-    }
-    if (isBeforeToday(parsedDueDate.ymd)) {
-      return res.status(400).json({ error: 'Due Date cannot be earlier than today' });
+    let dueDateValue = null;
+    if (dueDate !== undefined && dueDate !== null && String(dueDate).trim() !== '') {
+      const parsedDueDate = parseDueDateInput(dueDate);
+      if (parsedDueDate.error) {
+        return res.status(400).json({ error: parsedDueDate.error });
+      }
+      if (isBeforeToday(parsedDueDate.ymd)) {
+        return res.status(400).json({ error: 'Due Date cannot be earlier than today' });
+      }
+      dueDateValue = parsedDueDate.value;
     }
 
     const newTask = new Task({
@@ -547,7 +554,7 @@ app.post('/api/tasks', async (req, res) => {
       completed: Boolean(completed),
       priority: resolvedPriority._id,
       description: description ? description.trim() : '',
-      dueDate: parsedDueDate.value,
+      dueDate: dueDateValue,
       userId
     });
 

@@ -63,6 +63,9 @@ export const addTaskAsync = createAsyncThunk('todos/addTaskAsync', async ({ titl
         }
         return await response.json();
     } catch (err) {
+        if (err.name === 'TypeError' && err.message.includes('fetch')) {
+            return rejectWithValue('Unable to connect to server. Please check if the backend is running.');
+        }
         return rejectWithValue(err.message);
     }
 });
@@ -174,6 +177,7 @@ const initialState = {
     tasks: [],
     status: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed'
     error: null,
+    addError: null,
     filter: 'All', // 'All' | 'Active' | 'Completed'
     priorityFilter: 'All', // 'All' | 'High' | 'Medium' | 'Low'
     sortBy: 'default' // 'default' | 'priority-high-low' | 'priority-low-high' | 'date-newest' | 'date-oldest'
@@ -210,9 +214,16 @@ const todosSlice = createSlice({
                 state.error = action.payload;
             })
             // Add task
+            .addCase(addTaskAsync.pending, (state) => {
+                state.addError = null;
+            })
             .addCase(addTaskAsync.fulfilled, (state, action) => {
+                state.addError = null;
                 const normalized = normalizeTask(action.payload);
                 state.tasks.unshift(normalized);
+            })
+            .addCase(addTaskAsync.rejected, (state, action) => {
+                state.addError = action.payload || 'Failed to add task';
             })
             // Toggle task
             .addCase(toggleTaskAsync.fulfilled, (state, action) => {
